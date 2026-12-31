@@ -8,6 +8,8 @@ name: WordPress Version Pin
 # and a red run here always means production's version could not be checked.
 
 on:
+    push:
+        branches: [test/wp-pin-drift]
     schedule:
         - cron: '30 1 * * *'
     workflow_dispatch:
