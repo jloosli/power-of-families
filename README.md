@@ -220,16 +220,22 @@ asset's `ver=` cache-buster over HTTP. In CI it reads
 Actions runners by IP, so the HTTP route cannot work from there. Setting
 `SSH_HOST` selects the SSH source; `POF_VERSION_SOURCE=http|ssh` forces one.
 
-It runs nightly in [comprehensive-tests.yml](.github/workflows/comprehensive-tests.yml)
-and fails that job when the two disagree. It is deliberately **not** in PR CI:
-putting a lookup against a live third party back on the path that gates every
-PR is the failure pinning exists to prevent. When the check cannot run at all —
-host unreachable, credentials missing — it warns instead of failing, since that
-says nothing about our code.
+[wp-version-pin.yml](.github/workflows/wp-version-pin.yml) runs it nightly with
+`--fix`, which rewrites the pin. When that changes anything, the workflow opens a
+PR — or adds to the one already open — and starts Simple Tests on it. Merging is
+left to you: a push to `main` deploys, and a suite that breaks on a new WordPress
+is worth reading first. Closing the PR without merging only defers it, since the
+next run opens another. If production's version cannot be read at all, that
+workflow fails, and nothing else does.
 
-To bump: change `WP_VERSION` in `docker-compose.yml` to the version the check
-reports, then run the suite. Bumping is a reviewable commit, so a suite that
-breaks right after one is unambiguous.
+It is deliberately **not** in PR CI: putting a lookup against a live third party
+back on the path that gates every PR is the failure pinning exists to prevent.
+
+The same workflow re-enables itself and the nightly tests on each run, because
+GitHub turns scheduled workflows off after 60 days without repo activity. One you
+disable by hand stays off.
+
+To bump by hand: `npm run check:wp-version -- --fix`, then run the suite.
 
 Note that the pin governs the **test** environment. The dev site's core is the
 checked-out `wordpress/` directory, which is on 6.8.3 and tracks separately.
