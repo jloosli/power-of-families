@@ -64,6 +64,24 @@ else
 fi
 set -ex
 
+# The install outlives the container (docker-compose.yml keeps it in a volume), so
+# after WP_VERSION changes it has to go, or the suite keeps testing the old version.
+# Only an exact version can be compared; x.y and latest keep whatever is there.
+discard_stale_install() {
+	local version_file="$WP_CORE_DIR/wp-includes/version.php"
+	if [[ ! $WP_VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ || ! -f $version_file ]]; then
+		return 0
+	fi
+
+	# WordPress calls x.y.0 plain x.y.
+	local installed
+	installed=$(sed -n "s/^\$wp_version = '\([^']*\)';.*/\1/p" "$version_file")
+	if [[ "$installed" != "${WP_VERSION%.0}" ]]; then
+		echo "Replacing the WordPress $installed test install with $WP_VERSION"
+		rm -rf "$WP_CORE_DIR" "$WP_TESTS_DIR"
+	fi
+}
+
 install_wp() {
 
 	if [ -d $WP_CORE_DIR ]; then
@@ -202,6 +220,7 @@ install_db() {
 	fi
 }
 
+discard_stale_install
 install_wp
 install_test_suite
 install_db

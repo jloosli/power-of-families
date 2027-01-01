@@ -17,6 +17,8 @@ permissions:
     contents: write
     pull-requests: write
     actions: write
+    checks: read
+    statuses: read
 
 concurrency:
     group: wp-version-pin
@@ -119,8 +121,9 @@ jobs:
             # GitHub does not run pull_request workflows for PRs opened with the
             # built-in token, but it does allow that token to dispatch one.
             # simple-tests.yml reports a dispatched run back to the PR as statuses.
-            # An open PR whose head commit was never tested is picked up here too, in
-            # case an earlier run stopped between opening the PR and this step.
+            # An open PR still missing a required result is picked up here too, in case
+            # an earlier run stopped partway. The rollup holds what the PR can see:
+            # its own checks and reported statuses, not a dispatched run's checks.
             - name: Run the tests on the bump
               env:
                   CHANGED: ${{ steps.pin.outputs.changed }}
@@ -128,10 +131,15 @@ jobs:
               run: |
                   if [[ "$CHANGED" != true ]]; then
                       [[ -n "$PR_NUMBER" ]] || exit 0
-                      sha=$(git rev-parse HEAD)
-                      tested=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs" \
-                          --jq '[.check_runs[] | select(.name == "Unit Tests")] | length')
-                      [[ "$tested" -eq 0 ]] || exit 0
+                      reported=$(gh pr view "$PR_NUMBER" --json statusCheckRollup --jq \
+                          '[.statusCheckRollup[] | .name // .context
+                            | select(. == "Format Check" or . == "Unit Tests")] | unique | length')
+                      running=$(gh run list --workflow simple-tests.yml \
+                          --commit "$(git rev-parse HEAD)" --json status \
+                          --jq 'map(select(.status != "completed")) | length')
+                      if [[ "$reported" -eq 2 || "$running" -gt 0 ]]; then
+                          exit 0
+                      fi
                   fi
                   gh workflow run simple-tests.yml --ref "$BUMP_BRANCH"
 
