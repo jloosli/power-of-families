@@ -109,7 +109,7 @@ services:
             # do it by hand: `npm run check:wp-version -- --fix`. This is the
             # single source of truth -- docker/ci-test.sh requires it to be set
             # rather than carrying a second copy of the number.
-            WP_VERSION: ${WP_VERSION:-6.8.13}
+            WP_VERSION: ${WP_VERSION:-6.8.12}
             # Install the WordPress test suite into a named volume rather than
             # the container's /tmp. Every caller uses `docker compose run --rm`,
             # so a /tmp install is discarded the moment the command exits --
