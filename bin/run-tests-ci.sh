@@ -230,7 +230,7 @@ execute_ci_tests() {
 
     # The test container runs as root, so coverage/ and test-reports/ files it
     # writes into the mounted volumes are root-owned. Reclaim them so the
-    # subsequent host-side report generation (e.g. junit.xml) can write.
+    # subsequent host-side report generation (e.g. badges) can write.
     reclaim_output_ownership
 
     return $result
@@ -308,9 +308,6 @@ run_quality_gates() {
 generate_ci_reports() {
     log_info "Generating CI/CD reports..."
     
-    # Generate JUnit report
-    bin/generate-junit-report.sh --output-dir "$TEST_REPORTS_DIR"
-    
     # Generate coverage badges
     bin/ci-coverage-integration.sh badge --coverage-dir "$COVERAGE_DIR"
     
@@ -343,23 +340,16 @@ display_ci_results() {
     
     # Display test results
     if [ -f "$TEST_REPORTS_DIR/test-output.log" ]; then
-        # Test and assertion counts come from phpunit_count, which reads both
-        # summary shapes PHPUnit emits. Failures only ever appear in the
-        # "Failures: F" form — PHPUnit omits the field entirely when nothing
-        # failed, so an absent count genuinely means zero. Assertions is not a
-        # pass count: labelling it "Passed" reported 86 passes for 37 tests.
-        #
-        # The trailing `|| echo "0"` this grep used to carry never fired: tail
-        # exits 0 even on empty input, so a missing count rendered as an empty
-        # string. The ${var:-0} default below is what actually applies.
+        # Assertions is not a pass count: labelling it "Passed" reported 86
+        # passes for 37 tests.
         local total_tests=$(phpunit_count Tests "$TEST_REPORTS_DIR/test-output.log")
         local assertions=$(phpunit_count Assertions "$TEST_REPORTS_DIR/test-output.log")
-        local failed_tests=$(grep -o "Failures: [0-9]*" "$TEST_REPORTS_DIR/test-output.log" | grep -o "[0-9]*" | tail -1)
+        local failed_tests=$(phpunit_failed_count "$TEST_REPORTS_DIR/test-output.log")
 
         echo ""
         echo -e "Total Tests: ${GREEN}${total_tests}${NC}"
         echo -e "Assertions: ${GREEN}${assertions}${NC}"
-        echo -e "Failed: ${RED}${failed_tests:-0}${NC}"
+        echo -e "Failed: ${RED}${failed_tests}${NC}"
     fi
 
     # Display coverage results

@@ -122,7 +122,6 @@ list_commands() {
     echo "  npm run test:coverage       # Test execution with coverage"
     echo "  npm run test:thresholds     # Check coverage thresholds"
     echo "  npm run test:quality-gates  # Validate quality gates"
-    echo "  npm run test:reports        # Generate reports only"
     echo ""
     
     echo -e "${YELLOW}Interactive Commands:${NC}"
@@ -148,7 +147,6 @@ list_commands() {
     echo ""
     
     echo -e "${YELLOW}Reporting Commands:${NC}"
-    echo "  bin/generate-junit-report.sh      # Generate JUnit reports"
     echo "  bin/ci-coverage-integration.sh    # CI/CD integration"
     echo ""
     
@@ -345,7 +343,7 @@ show_api_reference() {
     echo -e "${YELLOW}Test Execution Scripts:${NC}"
     echo ""
     echo -e "${CYAN}bin/run-tests.sh [mode] [options]${NC}"
-    echo "  Modes: quick, full, ci, coverage, thresholds, quality-gates, reports"
+    echo "  Modes: quick, full, ci, coverage, thresholds, quality-gates"
     echo "  Options: --test-filter, --test-group, --coverage-enabled, --verbose"
     echo ""
     echo -e "${CYAN}bin/test-interactive.sh [options]${NC}"
@@ -383,12 +381,6 @@ show_api_reference() {
     echo -e "${CYAN}bin/manage-test-db.sh [command] [options]${NC}"
     echo "  Commands: setup, cleanup, reset, verify, seed, status"
     echo "  Options: --test-db-name, --test-db-user, --test-db-password, --test-db-host"
-    echo ""
-    
-    echo -e "${YELLOW}Reporting Scripts:${NC}"
-    echo ""
-    echo -e "${CYAN}bin/generate-junit-report.sh [options]${NC}"
-    echo "  Options: --output-dir, --junit-file, --coverage-dir, --verbose"
     echo ""
 }
 
@@ -758,7 +750,7 @@ generate_documentation() {
         
         <h3>Reporting</h3>
         <ul>
-            <li><span class="command">bin/generate-junit-report.sh</span> - Generate JUnit reports</li>
+            <li><span class="command">bin/ci-coverage-integration.sh</span> - CI/CD integration</li>
         </ul>
     </div>
     

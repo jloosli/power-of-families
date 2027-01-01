@@ -155,8 +155,8 @@ clover_percentage() {
     fi
 }
 
-# Read a PHPUnit result count ("Tests" or "Assertions") out of a captured run
-# log. PHPUnit prints its summary in two shapes:
+# Read a PHPUnit result count ("Tests", "Assertions" or "Skipped") out of a
+# captured run log; 0 when absent. PHPUnit prints its summary in two shapes:
 #
 #   Tests: 80, Assertions: 225, Skipped: 1.   <- any run that is not clean
 #   OK (112 tests, 285 assertions)            <- a fully clean run
@@ -172,8 +172,17 @@ phpunit_count() {
         word=$(printf '%s' "$label" | tr '[:upper:]' '[:lower:]')
         word="${word%s}"
         ok_line=$(grep -oE "OK \([0-9]+ tests?, [0-9]+ assertions?\)" "$file" | tail -1)
-        count=$(printf '%s' "$ok_line" | grep -oE "[0-9]+ $word" | grep -oE "[0-9]+")
+        count=$(printf '%s' "$ok_line" | grep -oE "[0-9]+ $word" | grep -oE "[0-9]+" || true)
     fi
 
     echo "${count:-0}"
+}
+
+# Count the broken tests in a captured PHPUnit run log. A test that throws is
+# an error, not a failure, so both count. PHPUnit omits either field when it is
+# zero, and prints neither for a clean run. Only the summary line is read: the
+# log also holds the output of everything that ran before PHPUnit.
+phpunit_failed_count() {
+    grep -E "Tests: [0-9]+.*Assertions: [0-9]+" "$1" | tail -1 \
+        | grep -oE "(Errors|Failures): [0-9]+" | awk '{ sum += $2 } END { print sum + 0 }'
 }

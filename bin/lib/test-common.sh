@@ -177,6 +177,40 @@ check 'phpunit_count reads a single-test run' '1 1' "$STDOUT"
 counts 'PHP Fatal error'
 check 'phpunit_count is 0 when there is no summary' '0 0' "$STDOUT"
 
+printf '%s\n' 'Tests: 80, Assertions: 225, Skipped: 1.' >"$WORK_DIR/phpunit.log"
+run "phpunit_count Skipped '$WORK_DIR/phpunit.log'"
+check 'phpunit_count reads the skipped count' '1' "$STDOUT"
+
+printf '%s\n' 'OK (112 tests, 285 assertions)' >"$WORK_DIR/phpunit.log"
+run "phpunit_count Skipped '$WORK_DIR/phpunit.log'"
+check 'phpunit_count is 0 when nothing was skipped' '0' "$STDOUT"
+
+failed_count() {
+    printf '%s\n' "$1" >"$WORK_DIR/phpunit.log"
+    run "phpunit_failed_count '$WORK_DIR/phpunit.log'"
+}
+
+failed_count 'Tests: 126, Assertions: 303, Errors: 1, Failures: 1, Skipped: 1.'
+check 'phpunit_failed_count adds errors to failures' '2' "$STDOUT"
+
+failed_count 'Tests: 125, Assertions: 302, Errors: 3.'
+check 'phpunit_failed_count counts a run with only errors' '3' "$STDOUT"
+
+failed_count 'Tests: 125, Assertions: 303, Failures: 2.'
+check 'phpunit_failed_count counts a run with only failures' '2' "$STDOUT"
+
+failed_count $'\033[37;41mTests: 126\033[0m\033[37;41m, Assertions: 303\033[0m\033[37;41m, Errors: 1\033[0m\033[37;41m, Failures: 12\033[0m'
+check 'phpunit_failed_count reads a colored summary' '13' "$STDOUT"
+
+failed_count $'Errors: 7 in some other tool\nTests: 125, Assertions: 303, Failures: 2.'
+check 'phpunit_failed_count reads only the summary line' '2' "$STDOUT"
+
+failed_count 'OK (112 tests, 285 assertions)'
+check 'phpunit_failed_count is 0 for a clean run' '0 0' "$STATUS $STDOUT"
+
+failed_count 'PHP Fatal error'
+check 'phpunit_failed_count is 0 when there is no summary' '0 0' "$STATUS $STDOUT"
+
 # --- No new copies ---------------------------------------------------------
 
 # A local redefinition silently wins over the library's, which is how the copies
