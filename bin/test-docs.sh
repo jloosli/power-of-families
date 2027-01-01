@@ -382,7 +382,6 @@ show_api_reference() {
     echo "  Commands: setup, cleanup, reset, verify, seed, status"
     echo "  Options: --test-db-name, --test-db-user, --test-db-password, --test-db-host"
     echo ""
-    
 }
 
 # Show configuration options

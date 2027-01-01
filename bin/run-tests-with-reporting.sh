@@ -42,7 +42,7 @@ show_usage() {
     echo "  --quality-gates-file FILE Quality gates file (default: quality-gates.json)"
     echo "  --fail-on-threshold-breach Fail on threshold breach (default: true)"
     echo "  --fail-on-quality-gate-failure Fail on quality gate failure (default: true)"
-    echo "  --generate-reports       Write PHPUnit's junit.xml (default: true)"
+    echo "  --generate-reports       Write junit.xml to the test reports directory (default: true)"
     echo "  --generate-badges        Generate coverage badges (default: true)"
     echo "  --verbose                Enable verbose output"
     echo "  --help                   Show this help message"
@@ -54,7 +54,7 @@ show_usage() {
     echo "  QUALITY_GATES_FILE       Quality gates file"
     echo "  FAIL_ON_THRESHOLD_BREACH Fail on threshold breach"
     echo "  FAIL_ON_QUALITY_GATE_FAILURE Fail on quality gate failure"
-    echo "  GENERATE_REPORTS         Write PHPUnit's junit.xml"
+    echo "  GENERATE_REPORTS         Write junit.xml to the test reports directory"
     echo "  GENERATE_BADGES          Generate coverage badges"
     echo "  TEST_SUITE               Test suite to run"
     echo "  TEST_GROUP               Test group to run"
@@ -292,24 +292,12 @@ generate_test_summary() {
     local skipped_tests=0
     
     if [ -f "$TEST_REPORTS_DIR/test-output.log" ]; then
-        # Parse PHPUnit output for test counts. Test and assertion counts go
-        # through phpunit_count, which reads both summary shapes PHPUnit emits
-        # — the "Tests: N, Assertions: M" form and the "OK (N tests, M
-        # assertions)" one a fully clean run produces instead (#76).
-        #
-        # A trailing `|| echo "0"` on these pipelines never fires: tail exits 0
-        # even on empty input, so an absent count yielded an empty string that
-        # was then interpolated bare into the JSON below, producing
-        # `"total_tests": ,` — invalid, and unreadable by every downstream jq.
-        # PHPUnit omits "Skipped:" entirely when there are none, so absent
-        # genuinely means zero.
+        # The helpers always print a number. An empty one would make the JSON
+        # below invalid.
         total_tests=$(phpunit_count Tests "$TEST_REPORTS_DIR/test-output.log")
         assertions=$(phpunit_count Assertions "$TEST_REPORTS_DIR/test-output.log")
         failed_tests=$(phpunit_failed_count "$TEST_REPORTS_DIR/test-output.log")
-        skipped_tests=$(grep -o "Skipped: [0-9]*" "$TEST_REPORTS_DIR/test-output.log" | grep -o "[0-9]*" | tail -1)
-        total_tests=${total_tests:-0}
-        assertions=${assertions:-0}
-        skipped_tests=${skipped_tests:-0}
+        skipped_tests=$(phpunit_count Skipped "$TEST_REPORTS_DIR/test-output.log")
     fi
     
     # Extract coverage data

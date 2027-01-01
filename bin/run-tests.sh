@@ -43,7 +43,7 @@ show_usage() {
     echo "  --quality-gates-file FILE Quality gates file"
     echo "  --fail-on-threshold-breach Fail on threshold breach"
     echo "  --fail-on-quality-gate-failure Fail on quality gate failure"
-    echo "  --generate-reports       Write PHPUnit's junit.xml"
+    echo "  --generate-reports       Write junit.xml to the test reports directory"
     echo "  --generate-badges        Generate coverage badges"
     echo "  --verbose                Enable verbose output"
     echo "  --help                   Show this help message"

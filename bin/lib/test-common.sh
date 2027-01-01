@@ -177,6 +177,14 @@ check 'phpunit_count reads a single-test run' '1 1' "$STDOUT"
 counts 'PHP Fatal error'
 check 'phpunit_count is 0 when there is no summary' '0 0' "$STDOUT"
 
+printf '%s\n' 'Tests: 80, Assertions: 225, Skipped: 1.' >"$WORK_DIR/phpunit.log"
+run "phpunit_count Skipped '$WORK_DIR/phpunit.log'"
+check 'phpunit_count reads the skipped count' '1' "$STDOUT"
+
+printf '%s\n' 'OK (112 tests, 285 assertions)' >"$WORK_DIR/phpunit.log"
+run "phpunit_count Skipped '$WORK_DIR/phpunit.log'"
+check 'phpunit_count is 0 when nothing was skipped' '0' "$STDOUT"
+
 failed_count() {
     printf '%s\n' "$1" >"$WORK_DIR/phpunit.log"
     run "phpunit_failed_count '$WORK_DIR/phpunit.log'"
