@@ -102,8 +102,8 @@ jobs:
                   fi
 
             # GitHub does not run pull_request workflows for PRs opened with the
-            # built-in token, but it does allow that token to dispatch one. The
-            # checks land on the branch's head commit, which is what the PR shows.
+            # built-in token, but it does allow that token to dispatch one.
+            # simple-tests.yml reports a dispatched run back to the PR as statuses.
             - name: Run the tests on the bump
               if: steps.pin.outputs.changed == 'true'
               run: gh workflow run simple-tests.yml --ref "$BUMP_BRANCH"
