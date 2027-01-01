@@ -20,7 +20,7 @@ env:
 # everywhere at once.
 jobs:
     # Formatting — runs independently of the tests so a style nit reports as
-    # its own check rather than as a test failure, and never blocks a deploy.
+    # its own check rather than as a test failure.
     format-check:
         name: Format Check
         runs-on: ubuntu-24.04
@@ -118,51 +118,3 @@ jobs:
                   }
                   report 'Format Check' "$FORMAT_RESULT"
                   report 'Unit Tests' "$UNIT_RESULT"
-
-    # Build and Deploy (only on main branch)
-    build-and-deploy:
-        name: Build and Deploy
-        runs-on: ubuntu-24.04
-        needs: unit-tests
-        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-        env:
-            SSH_HOST: ${{ secrets.SSH_HOST }}
-            SSH_USER: ${{ secrets.SSH_USER }}
-            SSH_KEY: ${{ secrets.SSH_KEY }}
-            DEST_PATH: ${{ secrets.DEST_PATH }}
-        steps:
-            - name: Checkout code
-              uses: actions/checkout@v6
-
-            - name: Set up Node.js
-              uses: actions/setup-node@v6
-              with:
-                  node-version: ${{ env.NODE_VERSION }}
-                  cache: 'npm'
-
-            - name: Install dependencies
-              run: npm install
-
-            - name: Build project
-              run: npm run build
-
-            - name: Setup PHP
-              uses: shivammathur/setup-php@v2
-              with:
-                  php-version: ${{ env.PHP_VERSION }}
-                  tools: phpunit-polyfills:1.1
-
-            - name: Install PHP dependencies
-              run: |
-                  cd wp-content/themes/power-of-families
-                  composer install --no-dev
-                  composer dump-autoload --optimize
-
-            - name: Rsync to remote host
-              env:
-                  SSH_KEY: ${{ secrets.SSH_KEY }}
-              run: |
-                  mkdir -p ~/.ssh
-                  echo "$SSH_KEY" > ~/.ssh/id_rsa
-                  chmod 600 ~/.ssh/id_rsa
-                  rsync -avhz --delete -e "ssh -i ~/.ssh/id_rsa -o StrictHostKeyChecking=no" wp-content/themes/power-of-families/ "$SSH_USER@$SSH_HOST:$DEST_PATH"

@@ -6,6 +6,13 @@ on:
         branches:
             - main
 
+# One deploy at a time. A newer run waits for the current one rather than cancelling
+# it, which could kill an rsync partway through the live theme. Only the latest waiting
+# run is kept; GitHub cancels any older one still in the queue.
+concurrency:
+    group: deploy-production
+    cancel-in-progress: false
+
 jobs:
     # Run tests before deployment
     test-before-deploy:
