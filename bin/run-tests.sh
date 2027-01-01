@@ -45,8 +45,6 @@ show_usage() {
     echo "  --test-group GROUP       Test group to run"
     echo "  --test-suite SUITE       Test suite to run"
     echo "  --coverage-enabled       Enable code coverage"
-    echo "  --parallel-execution     Enable parallel test execution"
-    echo "  --memory-limit LIMIT     PHP memory limit"
     echo "  --coverage-dir DIR       Coverage output directory"
     echo "  --test-reports-dir DIR   Test reports directory"
     echo "  --thresholds-file FILE   Thresholds file"
@@ -64,7 +62,7 @@ show_usage() {
     echo ""
     echo -e "${YELLOW}Examples:${NC}"
     echo "  $0 quick                                    # Quick test execution"
-    echo "  $0 full --test-filter ThemeSetup           # Full execution with filter"
+    echo "  $0 full --test-filter AffiliateLinker      # Full execution with filter"
     echo "  $0 ci --coverage-enabled --verbose         # CI execution with coverage"
     echo "  $0 thresholds                              # Check thresholds only"
     echo "  $0 quality-gates                           # Validate quality gates only"
@@ -86,13 +84,15 @@ MODE="${1:-quick}"
 [ $# -gt 0 ] && shift
 
 # Extract common options
-COMMON_OPTIONS=""
+# An array, so a value containing spaces (e.g. a suite name) stays one argument.
+COMMON_OPTIONS=()
 while [[ $# -gt 0 ]]; do
     case $1 in
-        --test-filter|--test-group|--test-suite|--coverage-enabled|--parallel-execution|--memory-limit|--coverage-dir|--test-reports-dir|--thresholds-file|--quality-gates-file|--fail-on-threshold-breach|--fail-on-quality-gate-failure|--generate-reports|--generate-badges|--verbose)
-            COMMON_OPTIONS="$COMMON_OPTIONS $1"
-            if [[ $2 != --* ]]; then
-                COMMON_OPTIONS="$COMMON_OPTIONS $2"
+        --test-filter|--test-group|--test-suite|--coverage-enabled|--coverage-dir|--test-reports-dir|--thresholds-file|--quality-gates-file|--fail-on-threshold-breach|--fail-on-quality-gate-failure|--generate-reports|--generate-badges|--verbose)
+            COMMON_OPTIONS+=("$1")
+            # A trailing flag has no $2; shifting twice would abort under `set -e`.
+            if [[ $# -gt 1 && $2 != --* ]]; then
+                COMMON_OPTIONS+=("$2")
                 shift
             fi
             shift
@@ -133,43 +133,43 @@ log_step() {
 # Execute quick tests
 execute_quick_tests() {
     log_step "Executing quick tests..."
-    bin/run-tests-quick.sh $COMMON_OPTIONS
+    bin/run-tests-quick.sh "${COMMON_OPTIONS[@]}"
 }
 
 # Execute full tests
 execute_full_tests() {
     log_step "Executing full tests with comprehensive reporting..."
-    bin/run-tests-with-reporting.sh $COMMON_OPTIONS
+    bin/run-tests-with-reporting.sh "${COMMON_OPTIONS[@]}"
 }
 
 # Execute CI tests
 execute_ci_tests() {
     log_step "Executing CI/CD optimized tests..."
-    bin/run-tests-ci.sh $COMMON_OPTIONS
+    bin/run-tests-ci.sh "${COMMON_OPTIONS[@]}"
 }
 
 # Execute coverage tests
 execute_coverage_tests() {
     log_step "Executing tests with coverage analysis..."
-    bin/run-tests-with-reporting.sh --coverage-enabled --generate-reports $COMMON_OPTIONS
+    bin/run-tests-with-reporting.sh --coverage-enabled --generate-reports "${COMMON_OPTIONS[@]}"
 }
 
 # Check thresholds only
 check_thresholds_only() {
     log_step "Checking coverage thresholds..."
-    bin/manage-coverage-thresholds.sh check $COMMON_OPTIONS
+    bin/manage-coverage-thresholds.sh check "${COMMON_OPTIONS[@]}"
 }
 
 # Validate quality gates only
 validate_quality_gates_only() {
     log_step "Validating quality gates..."
-    bin/manage-coverage-thresholds.sh validate $COMMON_OPTIONS
+    bin/manage-coverage-thresholds.sh validate "${COMMON_OPTIONS[@]}"
 }
 
 # Generate reports only
 generate_reports_only() {
     log_step "Generating comprehensive reports..."
-    bin/generate-junit-report.sh $COMMON_OPTIONS
+    bin/generate-junit-report.sh "${COMMON_OPTIONS[@]}"
 }
 
 # Display mode information
@@ -177,7 +177,7 @@ display_mode_info() {
     echo -e "${BLUE}🧪 Unified Test Execution Wrapper${NC}"
     echo ""
     echo -e "${YELLOW}Mode: ${GREEN}$MODE${NC}"
-    echo -e "${YELLOW}Options: ${GREEN}$COMMON_OPTIONS${NC}"
+    echo -e "${YELLOW}Options: ${GREEN}${COMMON_OPTIONS[*]}${NC}"
     echo ""
 }
 

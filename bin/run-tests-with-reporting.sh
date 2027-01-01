@@ -21,8 +21,6 @@ TEST_SUITE="${TEST_SUITE:-all}"
 TEST_GROUP="${TEST_GROUP:-}"
 TEST_FILTER="${TEST_FILTER:-}"
 COVERAGE_ENABLED="${COVERAGE_ENABLED:-true}"
-PARALLEL_EXECUTION="${PARALLEL_EXECUTION:-false}"
-MEMORY_LIMIT="${MEMORY_LIMIT:-512M}"
 
 # Colors for output
 RED='\033[0;31m'
@@ -105,12 +103,10 @@ show_usage() {
     echo "  $0 [OPTIONS]"
     echo ""
     echo -e "${YELLOW}Options:${NC}"
-    echo "  --test-suite SUITE       Test suite to run (all, unit, integration, e2e)"
+    echo "  --test-suite SUITE       Test suite named in phpunit.xml (default: all)"
     echo "  --test-group GROUP       Test group to run"
     echo "  --test-filter FILTER     Test filter pattern"
     echo "  --coverage-enabled       Enable code coverage (default: true)"
-    echo "  --parallel-execution     Enable parallel test execution (default: false)"
-    echo "  --memory-limit LIMIT     PHP memory limit (default: 512M)"
     echo "  --coverage-dir DIR       Coverage output directory (default: coverage)"
     echo "  --test-reports-dir DIR   Test reports directory (default: test-reports)"
     echo "  --thresholds-file FILE   Thresholds file (default: coverage-thresholds.json)"
@@ -135,16 +131,12 @@ show_usage() {
     echo "  TEST_GROUP               Test group to run"
     echo "  TEST_FILTER              Test filter pattern"
     echo "  COVERAGE_ENABLED         Enable code coverage"
-    echo "  PARALLEL_EXECUTION       Enable parallel execution"
-    echo "  MEMORY_LIMIT             PHP memory limit"
     echo "  VERBOSE                  Enable verbose output"
     echo ""
     echo -e "${YELLOW}Examples:${NC}"
     echo "  $0                                    # Run all tests with full reporting"
-    echo "  $0 --test-suite unit --verbose       # Run unit tests with verbose output"
-    echo "  $0 --test-group slow --coverage-enabled false  # Run slow tests without coverage"
-    echo "  $0 --test-filter ThemeSetup          # Run tests matching ThemeSetup"
-    echo "  $0 --parallel-execution --memory-limit 1G  # Run with parallel execution and 1GB memory"
+    echo "  $0 --test-filter AffiliateLinker     # Run tests matching AffiliateLinker"
+    echo "  COVERAGE_ENABLED=false $0            # Run without coverage"
 }
 
 # Parse command line arguments
@@ -165,14 +157,6 @@ while [[ $# -gt 0 ]]; do
         --coverage-enabled)
             COVERAGE_ENABLED="true"
             shift
-            ;;
-        --parallel-execution)
-            PARALLEL_EXECUTION="true"
-            shift
-            ;;
-        --memory-limit)
-            MEMORY_LIMIT="$2"
-            shift 2
             ;;
         --coverage-dir)
             COVERAGE_DIR="$2"
@@ -272,76 +256,27 @@ initialize_test_environment() {
     log_success "Test environment initialized"
 }
 
-# Build PHPUnit command
-build_phpunit_command() {
-    local phpunit_cmd="docker compose run --rm test"
-    
-    # Add memory limit
-    phpunit_cmd="$phpunit_cmd php -d memory_limit=$MEMORY_LIMIT"
-    
-    # Add PHPUnit command
-    phpunit_cmd="$phpunit_cmd phpunit"
-    
-    # Add configuration file
-    phpunit_cmd="$phpunit_cmd --configuration phpunit.xml"
-    
-    # Add coverage options
-    if [ "$COVERAGE_ENABLED" = true ]; then
-        phpunit_cmd="$phpunit_cmd --coverage-clover=$COVERAGE_DIR/clover.xml"
-        phpunit_cmd="$phpunit_cmd --coverage-html=$COVERAGE_DIR/html"
-        phpunit_cmd="$phpunit_cmd --coverage-text"
-    fi
-    
-    # Add test suite
-    case "$TEST_SUITE" in
-        unit)
-            phpunit_cmd="$phpunit_cmd --group unit"
-            ;;
-        integration)
-            phpunit_cmd="$phpunit_cmd --group integration"
-            ;;
-        e2e)
-            phpunit_cmd="$phpunit_cmd --group e2e"
-            ;;
-        all)
-            # No specific group filter
-            ;;
-        *)
-            phpunit_cmd="$phpunit_cmd --group $TEST_SUITE"
-            ;;
-    esac
-    
-    # Add test group
-    if [ -n "$TEST_GROUP" ]; then
-        phpunit_cmd="$phpunit_cmd --group $TEST_GROUP"
-    fi
-    
-    # Add test filter
-    if [ -n "$TEST_FILTER" ]; then
-        phpunit_cmd="$phpunit_cmd --filter $TEST_FILTER"
-    fi
-    
-    # Add parallel execution
-    if [ "$PARALLEL_EXECUTION" = true ]; then
-        phpunit_cmd="$phpunit_cmd --processes=4"
-    fi
-    
-    # Add verbose output
-    if [ "$VERBOSE" = true ]; then
-        phpunit_cmd="$phpunit_cmd --verbose"
-    fi
-    
-    echo "$phpunit_cmd"
-}
-
 # Execute tests
 execute_tests() {
     log_step "Executing tests..."
     
-    local phpunit_cmd=$(build_phpunit_command)
+    # Delegate to the container's own runner, the one place that knows how to
+    # provision the WordPress test suite and invoke PHPUnit (#74). An array, so
+    # a filter or suite name containing spaces stays one argument.
+    local test_cmd=(
+        docker compose run --rm test ci-test.sh
+        --coverage-dir "$COVERAGE_DIR"
+        --test-reports-dir "$TEST_REPORTS_DIR"
+    )
+    [ "$COVERAGE_ENABLED" = true ] && test_cmd+=(--coverage-enabled)
+    [ "$GENERATE_REPORTS" = true ] && test_cmd+=(--generate-reports)
+    [ "$TEST_SUITE" != all ] && test_cmd+=(--test-suite "$TEST_SUITE")
+    [ -n "$TEST_GROUP" ] && test_cmd+=(--test-group "$TEST_GROUP")
+    [ -n "$TEST_FILTER" ] && test_cmd+=(--test-filter "$TEST_FILTER")
+
     local start_time=$(date +%s)
     
-    log_verbose "Command: $phpunit_cmd"
+    log_verbose "Command: ${test_cmd[*]}"
     
     # Execute tests and capture output.
     #
@@ -349,7 +284,7 @@ execute_tests() {
     # branch used to be taken even when the runner never started — the script
     # then printed "Tests executed successfully" and a summary of zeros. Check
     # the runner's own status via PIPESTATUS instead.
-    $phpunit_cmd 2>&1 | tee "$TEST_REPORTS_DIR/test-output.log"
+    "${test_cmd[@]}" 2>&1 | tee "$TEST_REPORTS_DIR/test-output.log"
     if [ "${PIPESTATUS[0]}" -eq 0 ]; then
         local end_time=$(date +%s)
         local duration=$((end_time - start_time))
@@ -512,9 +447,7 @@ generate_test_summary() {
         "test_suite": "$TEST_SUITE",
         "test_group": "$TEST_GROUP",
         "test_filter": "$TEST_FILTER",
-        "coverage_enabled": $COVERAGE_ENABLED,
-        "parallel_execution": $PARALLEL_EXECUTION,
-        "memory_limit": "$MEMORY_LIMIT"
+        "coverage_enabled": $COVERAGE_ENABLED
     },
     "test_results": {
         "total_tests": $total_tests,
