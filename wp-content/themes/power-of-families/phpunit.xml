@@ -72,6 +72,7 @@
             <file>./tests/test-FieldDefinition.php</file>
             <file>./tests/test-FieldRenderer.php</file>
             <file>./tests/test-SettingsFieldTyping.php</file>
+            <file>./tests/test-TestDatabaseFixture.php</file>
         </testsuite>
     </testsuites>
 

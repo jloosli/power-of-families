@@ -187,9 +187,6 @@ show_examples() {
     echo "# Create new test class"
     echo "bin/test-dev-helper.sh create-test MyNewTest"
     echo ""
-    echo "# Create test data factory"
-    echo "bin/test-dev-helper.sh create-factory UserFactory"
-    echo ""
     echo "# Validate all tests"
     echo "bin/test-dev-helper.sh validate-tests"
     echo ""
@@ -242,9 +239,7 @@ show_best_practices() {
     echo ""
     
     echo -e "${YELLOW}Test Data Management:${NC}"
-    echo "• Use test data factories for consistent data creation"
-    echo "• Create test fixtures for complex data scenarios"
-    echo "• Use database seeders for test data setup"
+    echo "• Create test data with WordPress's own factory: self::factory()->post->create()"
     echo "• Clean up test data after each test"
     echo ""
     
@@ -358,8 +353,7 @@ show_api_reference() {
     echo -e "${YELLOW}Development Scripts:${NC}"
     echo ""
     echo -e "${CYAN}bin/test-dev-helper.sh [command] [options]${NC}"
-    echo "  Commands: create-test, create-factory, create-fixture, create-seeder"
-    echo "  Commands: list-tests, list-factories, list-fixtures, validate-tests"
+    echo "  Commands: create-test, list-tests, validate-tests"
     echo "  Commands: generate-test-data, clean-test-data, test-coverage, test-performance"
     echo ""
     echo -e "${CYAN}bin/test-env-manager.sh [command] [options]${NC}"
@@ -761,7 +755,7 @@ generate_documentation() {
             <ul>
                 <li>Use descriptive test method names</li>
                 <li>Keep tests independent and order-independent</li>
-                <li>Use test data factories for consistent data creation</li>
+                <li>Create test data with WordPress's own factory</li>
                 <li>Keep tests fast (ideally under 1 second each)</li>
                 <li>Aim for high coverage on critical business logic</li>
                 <li>Focus on testing edge cases and error conditions</li>

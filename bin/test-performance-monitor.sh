@@ -567,7 +567,7 @@ suggest_optimizations() {
     
     echo "• Use appropriate memory limits for test execution"
     echo "• Monitor for memory leaks in long-running tests"
-    echo "• Consider using test data factories for faster setup"
+    echo "• Create only the test data each test needs"
     echo "• Optimize database operations in tests"
     echo ""
 }
