@@ -285,6 +285,17 @@ below). It also fails if a script redefines something the library provides.
 
 `npm run test:docs -- commands` lists the test scripts.
 
+### Sample content in the test database
+
+`bin/seed-test-db.sh blog` reinstalls WordPress in the test database and fills it
+with the `blog` scenario; `--help` lists the others. It needs the test install from
+`npm run test:php-setup`. The content lasts until the next PHPUnit run.
+
+The scenarios live in [bin/lib/TestDatabaseFixture.php](bin/lib/TestDatabaseFixture.php).
+The `bin/` scripts reach it, and the isolation check behind
+`bin/verify-test-isolation.sh`, through [bin/lib/test-database.php](bin/lib/test-database.php).
+Tests don't use it: they create what they need with `self::factory()`.
+
 ### Coverage reporting prerequisites
 
 The host-side coverage scripts (`bin/run-tests-ci.sh`,

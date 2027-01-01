@@ -405,7 +405,7 @@ hypothetical. Then 03 is a free deletion clearing 1,514 dead lines out of the bo
 > | 01 collapse the duplicated Settings Screen | done — #69, by retiring the plugin        |
 > | 02 type the field-definition array         | done — #70                                |
 > | 03 delete `tests/reporting/`               | done — #66                                |
-> | 04 seeding harness off the bootstrap       | **open — #79**                            |
+> | 04 seeding harness off the bootstrap       | done — #79                                |
 > | 05 shared `bin/lib/common.sh`              | done — #78                                |
 > | 06 split `run-tests.sh`'s two roles        | done — #67                                |
 > | 07 extract the program-description parser  | done — #72, closing #41                   |
