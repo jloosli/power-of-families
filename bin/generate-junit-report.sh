@@ -198,7 +198,7 @@ generate_test_summary() {
     "environment": {
         "php_version": "$(php -r 'echo PHP_VERSION;' 2>/dev/null || echo 'unknown')",
         "phpunit_version": "$(phpunit --version 2>/dev/null | head -n1 || echo 'unknown')",
-        "wordpress_version": "6.8.3",
+        "wordpress_version": "$("$(dirname "${BASH_SOURCE[0]}")/check-wp-version" --pin 2>/dev/null || echo 'unknown')",
         "theme_version": "3.0.0"
     },
     "test_results": {

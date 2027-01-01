@@ -1,0 +1,168 @@
+name: WordPress Version Pin
+
+# Keeps the WordPress version under test matched to the one production runs.
+# Production auto-updates and the pin does not, so when they differ this opens a
+# PR bumping the pin. Merging stays manual: a push to main deploys.
+#
+# Separate from the nightly tests so that a red run there always means the tests.
+# A red run here means this automation broke: production's version could not be
+# read, the PR could not be updated, or the schedules could not be kept alive.
+
+on:
+    schedule:
+        - cron: '30 1 * * *'
+    workflow_dispatch:
+
+permissions:
+    contents: write
+    pull-requests: write
+    actions: write
+    checks: read
+    statuses: read
+
+concurrency:
+    group: wp-version-pin
+
+env:
+    BUMP_BRANCH: automation/wp-version-pin
+    GH_TOKEN: ${{ github.token }}
+
+jobs:
+    bump:
+        name: Match Pin to Production
+        runs-on: ubuntu-24.04
+        # There is one bump branch, and its PR targets main. A manual run from any
+        # other branch would miss that PR and overwrite its commits.
+        if: github.ref == 'refs/heads/main'
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@v6
+
+            # An open bump PR is continued rather than replaced, so commits someone
+            # added to get the suite passing on the new version are kept.
+            - name: Continue an open bump PR, or start a branch
+              id: pr
+              run: |
+                  number=$(gh pr list --head "$BUMP_BRANCH" --base "$GITHUB_REF_NAME" \
+                      --state open --json number,isCrossRepository \
+                      --jq 'map(select(.isCrossRepository | not)) | .[0].number // empty')
+                  echo "number=$number" >> "$GITHUB_OUTPUT"
+                  if [[ -n "$number" ]]; then
+                      git fetch --depth=1 origin "$BUMP_BRANCH"
+                      git switch -C "$BUMP_BRANCH" FETCH_HEAD
+                  else
+                      git switch -C "$BUMP_BRANCH"
+                  fi
+
+            - name: Compare the pin against production
+              id: pin
+              env:
+                  SSH_HOST: ${{ secrets.SSH_HOST }}
+                  SSH_USER: ${{ secrets.SSH_USER }}
+                  SSH_KEY: ${{ secrets.SSH_KEY }}
+                  DEST_PATH: ${{ secrets.DEST_PATH }}
+              run: |
+                  # Over ssh because the host 403s GitHub Actions runners by IP. Same
+                  # credentials deploy.yml uses; the command is one `cat` of
+                  # wp-includes/version.php. Setting SSH_HOST selects the ssh source.
+                  mkdir -p ~/.ssh
+                  echo "$SSH_KEY" > ~/.ssh/id_rsa
+                  chmod 600 ~/.ssh/id_rsa
+                  export SSH_KEY_FILE=~/.ssh/id_rsa
+
+                  bin/check-wp-version --fix
+
+                  if git diff --quiet -- docker-compose.yml; then
+                      echo "changed=false" >> "$GITHUB_OUTPUT"
+                  else
+                      echo "changed=true" >> "$GITHUB_OUTPUT"
+                  fi
+                  echo "version=$(bin/check-wp-version --pin)" >> "$GITHUB_OUTPUT"
+
+            # Also runs for an open PR with nothing to push, so a title left behind by
+            # an interrupted run is corrected. A title someone rewrote is kept.
+            - name: Push the bump and open or update the PR
+              if: steps.pin.outputs.changed == 'true' || steps.pr.outputs.number != ''
+              env:
+                  CHANGED: ${{ steps.pin.outputs.changed }}
+                  PR_NUMBER: ${{ steps.pr.outputs.number }}
+                  VERSION: ${{ steps.pin.outputs.version }}
+                  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+              run: |
+                  prefix='Bump the WordPress version under test to'
+                  title="$prefix $VERSION"
+                  body="Production now runs WordPress $VERSION. This moves the pin in \`docker-compose.yml\` to match, so the suite tests what the site serves.
+
+                  If Unit Tests fail here, the new version changed something the theme or its tests rely on. Push fixes to this branch; later bumps are added on top of them.
+
+                  Opened by [wp-version-pin.yml]($RUN_URL)."
+
+                  if [[ "$CHANGED" == true ]]; then
+                      git config user.name 'github-actions[bot]'
+                      git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+                      git commit -m "$title" -- docker-compose.yml
+                      if [[ -n "$PR_NUMBER" ]]; then
+                          git push origin "$BUMP_BRANCH"
+                      else
+                          # No open PR, so anything left on this branch is finished with.
+                          git push --force origin "$BUMP_BRANCH"
+                          gh pr create --head "$BUMP_BRANCH" --base "$GITHUB_REF_NAME" \
+                              --title "$title" --body "$body"
+                      fi
+                  fi
+
+                  if [[ -n "$PR_NUMBER" ]]; then
+                      current=$(gh pr view "$PR_NUMBER" --json title --jq .title)
+                      if [[ "$current" == "$prefix "* && "$current" != "$title" ]]; then
+                          gh pr edit "$PR_NUMBER" --title "$title" --body "$body"
+                      fi
+                  fi
+
+            # GitHub does not run pull_request workflows for PRs opened with the
+            # built-in token, but it does allow that token to dispatch one.
+            # simple-tests.yml reports a dispatched run back to the PR as statuses.
+            # An open PR still missing a required result is picked up here too, in case
+            # an earlier run stopped partway. The rollup holds what the PR can see:
+            # its own checks and reported statuses, not a dispatched run's checks.
+            - name: Run the tests on the bump
+              env:
+                  CHANGED: ${{ steps.pin.outputs.changed }}
+                  PR_NUMBER: ${{ steps.pr.outputs.number }}
+              run: |
+                  if [[ "$CHANGED" != true ]]; then
+                      [[ -n "$PR_NUMBER" ]] || exit 0
+                      reported=$(gh pr view "$PR_NUMBER" --json statusCheckRollup --jq \
+                          '[.statusCheckRollup[] | .name // .context
+                            | select(. == "Format Check" or . == "Unit Tests")] | unique | length')
+                      running=$(gh run list --workflow simple-tests.yml \
+                          --commit "$(git rev-parse HEAD)" --json status \
+                          --jq 'map(select(.status != "completed")) | length')
+                      if [[ "$reported" -eq 2 || "$running" -gt 0 ]]; then
+                          exit 0
+                      fi
+                  fi
+                  gh workflow run simple-tests.yml --ref "$BUMP_BRANCH"
+
+    # GitHub disables scheduled workflows after 60 days without repo activity,
+    # which silently stopped the nightly tests in October 2026. Enabling them
+    # again each night restarts that clock.
+    keep-schedules-alive:
+        name: Keep Schedules Alive
+        runs-on: ubuntu-24.04
+        if: github.ref == 'refs/heads/main'
+        env:
+            GH_REPO: ${{ github.repository }}
+        steps:
+            - name: Re-enable scheduled workflows
+              run: |
+                  for workflow in wp-version-pin.yml comprehensive-tests.yml; do
+                      api="repos/$GH_REPO/actions/workflows/$workflow"
+                      state=$(gh api "$api" --jq .state)
+                      # Someone turning a workflow off on purpose should stick.
+                      if [[ "$state" == disabled_manually ]]; then
+                          echo "::notice::$workflow was disabled by hand; leaving it off"
+                          continue
+                      fi
+                      gh api --method PUT "$api/enable"
+                      echo "$workflow: enabled (was $state)"
+                  done

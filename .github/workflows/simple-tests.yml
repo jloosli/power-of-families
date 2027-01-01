@@ -15,6 +15,9 @@ env:
     PHP_VERSION: '8.4'
     NODE_VERSION: '20'
 
+# The names "Format Check" and "Unit Tests" are also main's required checks, and are
+# repeated in report-dispatched-results below and in wp-version-pin.yml. Rename them
+# everywhere at once.
 jobs:
     # Formatting — runs independently of the tests so a style nit reports as
     # its own check rather than as a test failure, and never blocks a deploy.
@@ -85,6 +88,36 @@ jobs:
             - name: Stop services
               if: always()
               run: docker compose down
+
+    # wp-version-pin.yml dispatches this workflow on its bump PRs, because PRs
+    # opened with the built-in token do not trigger it. GitHub leaves a dispatched
+    # run's checks out of the PR, so main's required checks would never be met.
+    # Commit statuses of the same names do count. Only for that branch: a manual run
+    # elsewhere should not mark the commit.
+    report-dispatched-results:
+        name: Report Dispatched Results
+        runs-on: ubuntu-24.04
+        needs: [format-check, unit-tests]
+        if: always() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/automation/wp-version-pin'
+        permissions:
+            statuses: write
+        env:
+            GH_TOKEN: ${{ github.token }}
+            FORMAT_RESULT: ${{ needs.format-check.result }}
+            UNIT_RESULT: ${{ needs.unit-tests.result }}
+            STATUS_URL: repos/${{ github.repository }}/statuses/${{ github.sha }}
+            RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        steps:
+            - name: Set commit statuses
+              run: |
+                  report() {
+                      local state=failure
+                      [[ "$2" == success ]] && state=success
+                      gh api --silent "$STATUS_URL" -f context="$1" -f state="$state" \
+                          -f description="Dispatched run: $2" -f target_url="$RUN_URL"
+                  }
+                  report 'Format Check' "$FORMAT_RESULT"
+                  report 'Unit Tests' "$UNIT_RESULT"
 
     # Build and Deploy (only on main branch)
     build-and-deploy:

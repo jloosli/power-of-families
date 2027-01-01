@@ -30,14 +30,24 @@
 # that gates every PR is the failure that motivated pinning (#88). It runs
 # nightly, where a blip costs a re-run rather than a red PR, and locally:
 #
-#   npm run check:wp-version
+#   npm run check:wp-version            # report only
+#   npm run check:wp-version -- --fix   # rewrite the pin to match production
+#   bin/check-wp-version --pin          # print the pinned version, no lookup
 #
-# Exit codes are load-bearing: 1 means the versions genuinely disagree, 2 means
-# the check could not run. The nightly job fails on 1 and warns on 2.
+# wp-version-pin.yml runs it nightly with --fix and opens a PR from the result.
+#
+# Exit codes: 1 means the versions genuinely disagree, 2 means the check could not
+# run. With --fix, drift is repaired and exits 0, so any failure is the latter.
 
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+
+mode=${1:-check}
+if [[ $# -gt 1 || ! "$mode" =~ ^(check|--fix|--pin)$ ]]; then
+    echo "usage: bin/check-wp-version [--fix|--pin]" >&2
+    exit 2
+fi
 
 SITE_URL="${POF_SITE_URL:-https://poweroffamilies.com/}"
 
@@ -51,6 +61,11 @@ if [[ -z "$pinned" ]]; then
     exit 2
 fi
 
+if [[ "$mode" == --pin ]]; then
+    echo "$pinned"
+    exit 0
+fi
+
 # 2. Production
 source=${POF_VERSION_SOURCE:-auto}
 if [[ "$source" == auto ]]; then
@@ -58,7 +73,8 @@ if [[ "$source" == auto ]]; then
 fi
 
 err_file=$(mktemp)
-trap 'rm -f "$err_file"' EXIT
+fixed_file=$(mktemp)
+trap 'rm -f "$err_file" "$fixed_file"' EXIT
 
 read_over_http() {
     # WordPress stamps its own version onto core assets as a `ver=` cache-buster.
@@ -149,6 +165,29 @@ case "$source" in
         ;;
 esac
 
+# The ssh source returns whatever is between the quotes. Only a plain release can
+# be pinned (and is safe to hand to sed below); anything else needs a human.
+if [[ ! "$production" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+    echo "error: production reports '$production', which is not a release version" >&2
+    exit 2
+fi
+
+# WordPress calls the first release of a series x.y, but install-wp-tests.sh reads
+# x.y as "newest x.y.z" and asks api.wordpress.org which that is. x.y.0 is its
+# spelling for exactly that first release, with no lookup.
+if [[ "$production" =~ ^[0-9]+\.[0-9]+$ ]]; then
+    production="$production.0"
+fi
+
+if [[ "$pinned" != "$production" && "$mode" == --fix ]]; then
+    # Through a temp file because `sed -i` takes different arguments on macOS and
+    # Linux; `cat >` rather than `mv` keeps the file's mode.
+    sed "s/WP_VERSION:-[0-9][0-9.]*/WP_VERSION:-$production/" docker-compose.yml >"$fixed_file"
+    cat "$fixed_file" >docker-compose.yml
+    echo "WordPress pin updated: $pinned -> $production (docker-compose.yml)"
+    exit 0
+fi
+
 if [[ "$pinned" != "$production" ]]; then
     echo "WordPress pin has drifted from production" >&2
     echo >&2
@@ -156,9 +195,9 @@ if [[ "$pinned" != "$production" ]]; then
     printf '  !!  %-8s  %s\n' "$production" "$production_label" >&2
     echo >&2
     echo "The suite is testing a WordPress production does not run." >&2
-    echo "Bump WP_VERSION in docker-compose.yml to $production -- it is the only" >&2
-    echo "place the version is pinned -- then run the suite to see what the new" >&2
-    echo "version changes." >&2
+    echo "Run 'npm run check:wp-version -- --fix' to set WP_VERSION in" >&2
+    echo "docker-compose.yml to $production -- the only place it is pinned -- then run" >&2
+    echo "the suite to see what the new version changes." >&2
     exit 1
 fi
 
