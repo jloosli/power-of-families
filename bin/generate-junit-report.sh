@@ -11,36 +11,7 @@ JUNIT_FILE="${JUNIT_FILE:-junit.xml}"
 COVERAGE_DIR="${COVERAGE_DIR:-coverage}"
 VERBOSE="${VERBOSE:-false}"
 
-# Colors for output
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-NC='\033[0m' # No Color
-
-# Compute overall line-coverage percentage from a Clover XML file.
-# PHPUnit's Clover format stores totals on //project/metrics and has NO
-# @percentage attribute on the root <coverage> element, so we derive it.
-# Querying //coverage/@percentage here wrote an empty coverage.percentage
-# property into every junit.xml.
-#
-# One of five copies (see bin/ci-coverage-integration.sh, bin/run-tests-ci.sh,
-# bin/run-tests-with-reporting.sh and bin/manage-coverage-thresholds.sh).
-# Candidate 05 of the deepening review proposes a shared bin/lib/common.sh;
-# this set is exactly what it would collapse.
-clover_percentage() {
-    local file="$1"
-    local statements covered
-    statements=$(xmlstarlet sel -t -v "//project/metrics/@statements" "$file" 2>/dev/null || echo "0")
-    covered=$(xmlstarlet sel -t -v "//project/metrics/@coveredstatements" "$file" 2>/dev/null || echo "0")
-    statements=${statements:-0}
-    covered=${covered:-0}
-    if [ "$statements" -gt 0 ] 2>/dev/null; then
-        printf '%.2f' "$(echo "scale=4; $covered * 100 / $statements" | bc -l)"
-    else
-        echo "0"
-    fi
-}
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
 # Display usage information
 show_usage() {
@@ -98,29 +69,6 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
-
-# Logging functions
-log_info() {
-    echo -e "${BLUE}ℹ️  $1${NC}"
-}
-
-log_success() {
-    echo -e "${GREEN}✅ $1${NC}"
-}
-
-log_warning() {
-    echo -e "${YELLOW}⚠️  $1${NC}"
-}
-
-log_error() {
-    echo -e "${RED}❌ $1${NC}" >&2
-}
-
-log_verbose() {
-    if [ "$VERBOSE" = true ]; then
-        echo -e "${YELLOW}🔍 $1${NC}"
-    fi
-}
 
 # Create output directory
 create_output_directory() {

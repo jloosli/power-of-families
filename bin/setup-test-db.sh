@@ -6,30 +6,14 @@
 set -e
 
 # Default values
-TEST_DB_NAME="${TEST_DB_NAME:-wordpress_tests}"
-TEST_DB_USER="${TEST_DB_USER:-root}"
-TEST_DB_PASSWORD="${TEST_DB_PASSWORD:-password}"
-TEST_DB_HOST="${TEST_DB_HOST:-db}"
 TEST_DB_CHARSET="${TEST_DB_CHARSET:-utf8mb4}"
 TEST_DB_COLLATE="${TEST_DB_COLLATE:-utf8mb4_unicode_ci}"
 
-# Colors for output
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-NC='\033[0m' # No Color
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
 echo -e "${BLUE}🔧 Setting up isolated test database...${NC}"
 
-# Wait for database to be ready
-echo -e "${YELLOW}⏳ Waiting for database to be ready...${NC}"
-until mysqladmin ping -h"$TEST_DB_HOST" -u"$TEST_DB_USER" -p"$TEST_DB_PASSWORD" --ssl=0 --silent; do
-    echo -e "${YELLOW}   Waiting for database...${NC}"
-    sleep 2
-done
-
-echo -e "${GREEN}✅ Database connection established${NC}"
+wait_for_db
 
 # Drop existing test database if it exists
 echo -e "${YELLOW}🗑️  Dropping existing test database if it exists...${NC}"

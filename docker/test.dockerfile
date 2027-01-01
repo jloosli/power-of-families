@@ -18,6 +18,9 @@ RUN apt-get update && apt-get install -y \
 # Install xDebug
 RUN pecl install xdebug && docker-php-ext-enable xdebug
 
+# DatabaseIsolationVerifier (bin/verify-test-isolation.sh) connects through PDO
+RUN docker-php-ext-install pdo_mysql
+
 # Install Composer
 COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
 

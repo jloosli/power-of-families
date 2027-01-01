@@ -266,6 +266,25 @@ npm run build:theme
 `npm run build` and `npm run start` are aliases for the two commands above —
 the theme is the only thing this repo builds.
 
+### Shell scripts in `bin/`
+
+Colors, loggers, the `TEST_DB_*` defaults, `wait_for_db` and the coverage and
+PHPUnit result helpers live in [bin/lib/common.sh](bin/lib/common.sh). Source it instead of
+copying them:
+
+```shell
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
+```
+
+`wait_for_db` connects to `TEST_DB_HOST` with the local MySQL client;
+`wait_for_db compose` asks from inside the `db` container. Both stop
+retrying after `DB_WAIT_TIMEOUT` seconds (default 60).
+
+Test the library with `npm run test:shell`, which needs `xmlstarlet` (see
+below). It also fails if a script redefines something the library provides.
+
+`npm run test:docs -- commands` lists the test scripts.
+
 ### Coverage reporting prerequisites
 
 The host-side coverage scripts (`bin/run-tests-ci.sh`,

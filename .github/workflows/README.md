@@ -2,7 +2,7 @@
 
 | Workflow              | File                      | Runs on                          | Does                                                                |
 | --------------------- | ------------------------- | -------------------------------- | ------------------------------------------------------------------- |
-| Simple Tests          | `simple-tests.yml`        | PRs and pushes to `main`, manual | Format check and PHPUnit                                            |
+| Simple Tests          | `simple-tests.yml`        | PRs and pushes to `main`, manual | Format check, `bin/` shell library tests and PHPUnit                |
 | Comprehensive Testing | `comprehensive-tests.yml` | Nightly (2:00 UTC), manual       | PHPUnit, coverage and quality-gate reports                          |
 | WordPress Version Pin | `wp-version-pin.yml`      | Nightly (1:30 UTC), manual       | Opens a PR when production's WordPress moves; keeps schedules alive |
 | Deploy via SSH        | `deploy.yml`              | Pushes to `main`, manual         | PHPUnit, then rsyncs the theme to production                        |

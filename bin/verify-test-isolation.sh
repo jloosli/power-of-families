@@ -6,22 +6,11 @@
 set -e
 
 # Default values
-TEST_DB_NAME="${TEST_DB_NAME:-wordpress_tests}"
 DEV_DB_NAME="${DEV_DB_NAME:-poweroffamilies}"
-TEST_DB_USER="${TEST_DB_USER:-root}"
-TEST_DB_PASSWORD="${TEST_DB_PASSWORD:-password}"
-TEST_DB_HOST="${TEST_DB_HOST:-db}"
 VERBOSE="${VERBOSE:-false}"
 OUTPUT_FORMAT="${OUTPUT_FORMAT:-text}"
 
-# Colors for output
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-PURPLE='\033[0;35m'
-CYAN='\033[0;36m'
-NC='\033[0m' # No Color
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
 # Display usage information
 show_usage() {
@@ -55,7 +44,6 @@ show_usage() {
 }
 
 # Parse command line arguments
-VERBOSE_OUTPUT=false
 JSON_OUTPUT=false
 XML_OUTPUT=false
 HTML_OUTPUT=false
@@ -64,7 +52,7 @@ GENERATE_REPORT=false
 while [[ $# -gt 0 ]]; do
     case $1 in
         --verbose)
-            VERBOSE_OUTPUT=true
+            VERBOSE=true
             shift
             ;;
         --json)
@@ -98,43 +86,23 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# Logging functions
-log_info() {
-    if [ "$VERBOSE_OUTPUT" = true ] || [ "$OUTPUT_FORMAT" = "text" ]; then
-        echo -e "${BLUE}ℹ️  $1${NC}"
-    fi
-}
+# Keep progress messages out of machine-readable output unless asked for
+if [ "$OUTPUT_FORMAT" != "text" ] && [ "$VERBOSE" != true ]; then
+    QUIET=true
+fi
 
-log_success() {
-    if [ "$VERBOSE_OUTPUT" = true ] || [ "$OUTPUT_FORMAT" = "text" ]; then
-        echo -e "${GREEN}✅ $1${NC}"
-    fi
-}
-
-log_warning() {
-    if [ "$VERBOSE_OUTPUT" = true ] || [ "$OUTPUT_FORMAT" = "text" ]; then
-        echo -e "${YELLOW}⚠️  $1${NC}"
-    fi
-}
-
-log_error() {
-    echo -e "${RED}❌ $1${NC}" >&2
-}
-
-log_verbose() {
-    if [ "$VERBOSE_OUTPUT" = true ]; then
-        echo -e "${PURPLE}🔍 $1${NC}"
-    fi
-}
-
-# Wait for database to be ready
-wait_for_database() {
-    log_info "Waiting for database to be ready..."
-    until docker compose exec -T db mysqladmin ping -h"localhost" -u"$TEST_DB_USER" -p"$TEST_DB_PASSWORD" --silent 2>/dev/null; do
-        log_verbose "   Waiting for database..."
-        sleep 2
-    done
-    log_success "Database connection established"
+# Run the generated PHP inside the test container. It is piped in because the
+# container does not share the host's /tmp.
+run_verifier() {
+    docker compose run --rm -T \
+        -e TEST_DB_NAME="$TEST_DB_NAME" \
+        -e TEST_DB_USER="$TEST_DB_USER" \
+        -e TEST_DB_PASSWORD="$TEST_DB_PASSWORD" \
+        -e TEST_DB_HOST="$TEST_DB_HOST" \
+        -e DEV_DB_NAME="$DEV_DB_NAME" \
+        -e VERBOSE="$VERBOSE" \
+        -e OUTPUT_FORMAT="$OUTPUT_FORMAT" \
+        test php < /tmp/verify-isolation.php
 }
 
 # Run verification
@@ -144,14 +112,9 @@ run_verification() {
     # Create PHP script for verification
     cat > /tmp/verify-isolation.php << 'EOF'
 <?php
-// Load WordPress test environment
-require_once '/tmp/wordpress-tests-lib/includes/functions.php';
-
-// Load theme functions
-require_once dirname(__DIR__) . '/wp-content/themes/power-of-families/functions.php';
-
-// Load verification classes
-require_once dirname(__DIR__) . '/wp-content/themes/power-of-families/tests/verification/DatabaseIsolationVerifier.php';
+// The test container's working directory is the theme. The verifier talks to
+// MySQL directly, so WordPress does not need to be loaded.
+require_once getcwd() . '/tests/verification/DatabaseIsolationVerifier.php';
 
 // Get options from environment
 $options = [
@@ -248,7 +211,8 @@ try {
             echo "  Warnings: " . $results['summary']['warnings'] . "\n";
             break;
     }
-    
+
+    exit($results['overall_status'] === 'PASS' ? 0 : 1);
 } catch (Exception $e) {
     echo "ERROR: " . $e->getMessage() . "\n";
     exit(1);
@@ -256,7 +220,7 @@ try {
 EOF
 
     # Run the verification script
-    if docker compose run --rm test php /tmp/verify-isolation.php; then
+    if run_verifier; then
         log_success "Verification completed successfully"
         return 0
     else
@@ -274,7 +238,7 @@ generate_report() {
         log_info "Generating report file: $report_file"
         
         # Run verification and save to file
-        docker compose run --rm test php /tmp/verify-isolation.php > "$report_file"
+        run_verifier > "$report_file"
         
         if [ $? -eq 0 ]; then
             log_success "Report generated: $report_file"
@@ -287,11 +251,13 @@ generate_report() {
 
 # Main execution
 main() {
-    echo -e "${BLUE}🔍 Test Database Isolation Verification${NC}"
-    echo ""
+    if [ "$QUIET" != true ]; then
+        echo -e "${BLUE}🔍 Test Database Isolation Verification${NC}"
+        echo ""
+    fi
     
     # Wait for database
-    wait_for_database
+    wait_for_db compose
     
     # Run verification
     if run_verification; then

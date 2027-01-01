@@ -22,78 +22,7 @@ TEST_GROUP="${TEST_GROUP:-}"
 TEST_FILTER="${TEST_FILTER:-}"
 COVERAGE_ENABLED="${COVERAGE_ENABLED:-true}"
 
-# Colors for output
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-PURPLE='\033[0;35m'
-CYAN='\033[0;36m'
-NC='\033[0m' # No Color
-
-# Abort rather than report zeros derived from a missing tool: without
-# xmlstarlet every extraction below silently yields an empty string and a
-# healthy suite reports 0% coverage. CI installs it explicitly.
-require_xmlstarlet() {
-    if ! command -v xmlstarlet >/dev/null 2>&1; then
-        echo -e "${RED}❌ xmlstarlet is required to read coverage data but was not found.${NC}" >&2
-        echo -e "${YELLOW}   Install it with: brew install xmlstarlet  (macOS)${NC}" >&2
-        echo -e "${YELLOW}                    sudo apt-get install -y xmlstarlet  (Debian/Ubuntu)${NC}" >&2
-        exit 1
-    fi
-}
-
-# Compute overall line-coverage percentage from a Clover XML file.
-# PHPUnit's Clover format stores totals on //project/metrics and has NO
-# @percentage attribute on the root <coverage> element, so we derive it.
-#
-# One of five copies (see bin/ci-coverage-integration.sh, bin/run-tests-ci.sh,
-# bin/manage-coverage-thresholds.sh and bin/generate-junit-report.sh).
-# Candidate 05 of the deepening review proposes a shared bin/lib/common.sh;
-# this set is exactly what it would collapse.
-clover_percentage() {
-    local file="$1"
-    local statements covered
-    statements=$(xmlstarlet sel -t -v "//project/metrics/@statements" "$file" 2>/dev/null || echo "0")
-    covered=$(xmlstarlet sel -t -v "//project/metrics/@coveredstatements" "$file" 2>/dev/null || echo "0")
-    statements=${statements:-0}
-    covered=${covered:-0}
-    if [ "$statements" -gt 0 ] 2>/dev/null; then
-        printf '%.2f' "$(echo "scale=4; $covered * 100 / $statements" | bc -l)"
-    else
-        echo "0"
-    fi
-}
-
-# Read a PHPUnit result count ("Tests" or "Assertions") out of a captured run
-# log. PHPUnit prints its summary in two shapes:
-#
-#   Tests: 80, Assertions: 225, Skipped: 1.   <- any run that is not clean
-#   OK (112 tests, 285 assertions)            <- a fully clean run
-#
-# Only the first was matched, so a clean run reported zero tests while the log
-# directly above it read "OK (112 tests, 285 assertions)" (#76).
-#
-# One of two copies (run-tests-ci.sh carries the other, with the fuller note).
-# Candidate 05 of the deepening review proposes a shared bin/lib/common.sh;
-# this pair is part of what it would collapse.
-phpunit_count() {
-    local label="$1" file="$2"
-    local count ok_line word
-
-    count=$(grep -o "$label: [0-9]*" "$file" | grep -o "[0-9]*" | tail -1)
-
-    if [ -z "$count" ]; then
-        # A single-test run says "OK (1 test, 1 assertion)", hence the
-        # optional trailing s on both nouns.
-        word=$(printf '%s' "$label" | tr '[:upper:]' '[:lower:]')
-        word="${word%s}"
-        ok_line=$(grep -oE "OK \([0-9]+ tests?, [0-9]+ assertions?\)" "$file" | tail -1)
-        count=$(printf '%s' "$ok_line" | grep -oE "[0-9]+ $word" | grep -oE "[0-9]+")
-    fi
-
-    echo "${count:-0}"
-}
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
 # Display usage information
 show_usage() {
@@ -205,33 +134,6 @@ while [[ $# -gt 0 ]]; do
             ;;
     esac
 done
-
-# Logging functions
-log_info() {
-    echo -e "${BLUE}ℹ️  $1${NC}"
-}
-
-log_success() {
-    echo -e "${GREEN}✅ $1${NC}"
-}
-
-log_warning() {
-    echo -e "${YELLOW}⚠️  $1${NC}"
-}
-
-log_error() {
-    echo -e "${RED}❌ $1${NC}" >&2
-}
-
-log_verbose() {
-    if [ "$VERBOSE" = true ]; then
-        echo -e "${PURPLE}🔍 $1${NC}"
-    fi
-}
-
-log_step() {
-    echo -e "${CYAN}🔄 $1${NC}"
-}
 
 # Initialize test environment
 initialize_test_environment() {
