@@ -28,6 +28,9 @@ jobs:
     bump:
         name: Match Pin to Production
         runs-on: ubuntu-24.04
+        # There is one bump branch, and its PR targets main. A manual run from any
+        # other branch would miss that PR and overwrite its commits.
+        if: github.ref == 'refs/heads/main'
         steps:
             - name: Checkout code
               uses: actions/checkout@v6
@@ -38,7 +41,8 @@ jobs:
               id: pr
               run: |
                   number=$(gh pr list --head "$BUMP_BRANCH" --base "$GITHUB_REF_NAME" \
-                      --state open --json number --jq '.[0].number // empty')
+                      --state open --json number,isCrossRepository \
+                      --jq 'map(select(.isCrossRepository | not)) | .[0].number // empty')
                   echo "number=$number" >> "$GITHUB_OUTPUT"
                   if [[ -n "$number" ]]; then
                       git fetch --depth=1 origin "$BUMP_BRANCH"
@@ -104,9 +108,21 @@ jobs:
             # GitHub does not run pull_request workflows for PRs opened with the
             # built-in token, but it does allow that token to dispatch one.
             # simple-tests.yml reports a dispatched run back to the PR as statuses.
+            # An open PR whose head commit was never tested is picked up here too, in
+            # case an earlier run stopped between opening the PR and this step.
             - name: Run the tests on the bump
-              if: steps.pin.outputs.changed == 'true'
-              run: gh workflow run simple-tests.yml --ref "$BUMP_BRANCH"
+              env:
+                  CHANGED: ${{ steps.pin.outputs.changed }}
+                  PR_NUMBER: ${{ steps.pr.outputs.number }}
+              run: |
+                  if [[ "$CHANGED" != true ]]; then
+                      [[ -n "$PR_NUMBER" ]] || exit 0
+                      sha=$(git rev-parse HEAD)
+                      tested=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha/check-runs" \
+                          --jq '[.check_runs[] | select(.name == "Unit Tests")] | length')
+                      [[ "$tested" -eq 0 ]] || exit 0
+                  fi
+                  gh workflow run simple-tests.yml --ref "$BUMP_BRANCH"
 
     # GitHub disables scheduled workflows after 60 days without repo activity,
     # which silently stopped the nightly tests in October 2026. Enabling them
