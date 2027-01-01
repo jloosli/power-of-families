@@ -177,3 +177,12 @@ phpunit_count() {
 
     echo "${count:-0}"
 }
+
+# Count the broken tests in a captured PHPUnit run log. A test that throws is
+# an error, not a failure, so both count. PHPUnit omits either field when it is
+# zero, and prints neither for a clean run. Only the summary line is read: the
+# log also holds the output of everything that ran before PHPUnit.
+phpunit_failed_count() {
+    grep -E "Tests: [0-9]+.*Assertions: [0-9]+" "$1" | tail -1 \
+        | grep -oE "(Errors|Failures): [0-9]+" | awk '{ sum += $2 } END { print sum + 0 }'
+}

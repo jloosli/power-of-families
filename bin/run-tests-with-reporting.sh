@@ -42,7 +42,7 @@ show_usage() {
     echo "  --quality-gates-file FILE Quality gates file (default: quality-gates.json)"
     echo "  --fail-on-threshold-breach Fail on threshold breach (default: true)"
     echo "  --fail-on-quality-gate-failure Fail on quality gate failure (default: true)"
-    echo "  --generate-reports       Generate comprehensive reports (default: true)"
+    echo "  --generate-reports       Write PHPUnit's junit.xml (default: true)"
     echo "  --generate-badges        Generate coverage badges (default: true)"
     echo "  --verbose                Enable verbose output"
     echo "  --help                   Show this help message"
@@ -54,7 +54,7 @@ show_usage() {
     echo "  QUALITY_GATES_FILE       Quality gates file"
     echo "  FAIL_ON_THRESHOLD_BREACH Fail on threshold breach"
     echo "  FAIL_ON_QUALITY_GATE_FAILURE Fail on quality gate failure"
-    echo "  GENERATE_REPORTS         Generate comprehensive reports"
+    echo "  GENERATE_REPORTS         Write PHPUnit's junit.xml"
     echo "  GENERATE_BADGES          Generate coverage badges"
     echo "  TEST_SUITE               Test suite to run"
     echo "  TEST_GROUP               Test group to run"
@@ -200,27 +200,6 @@ execute_tests() {
     fi
 }
 
-# Generate comprehensive reports
-generate_comprehensive_reports() {
-    if [ "$GENERATE_REPORTS" != true ]; then
-        log_info "Skipping report generation"
-        return 0
-    fi
-    
-    log_step "Generating comprehensive reports..."
-    
-    # Generate JUnit report
-    if [ -f "$COVERAGE_DIR/clover.xml" ]; then
-        log_info "Generating JUnit report..."
-        bin/generate-junit-report.sh --output-dir "$TEST_REPORTS_DIR" --verbose
-    fi
-    
-    # PHPUnit writes the real HTML coverage report to $COVERAGE_DIR/html
-    # itself (see phpunit.xml), so there is nothing to generate here.
-
-    log_success "Comprehensive reports generated"
-}
-
 # Check coverage thresholds
 check_coverage_thresholds() {
     if [ "$COVERAGE_ENABLED" != true ]; then
@@ -322,15 +301,14 @@ generate_test_summary() {
         # even on empty input, so an absent count yielded an empty string that
         # was then interpolated bare into the JSON below, producing
         # `"total_tests": ,` — invalid, and unreadable by every downstream jq.
-        # PHPUnit omits "Failures:"/"Skipped:" entirely when there are none, so
-        # absent genuinely means zero for those two.
+        # PHPUnit omits "Skipped:" entirely when there are none, so absent
+        # genuinely means zero.
         total_tests=$(phpunit_count Tests "$TEST_REPORTS_DIR/test-output.log")
         assertions=$(phpunit_count Assertions "$TEST_REPORTS_DIR/test-output.log")
-        failed_tests=$(grep -o "Failures: [0-9]*" "$TEST_REPORTS_DIR/test-output.log" | grep -o "[0-9]*" | tail -1)
+        failed_tests=$(phpunit_failed_count "$TEST_REPORTS_DIR/test-output.log")
         skipped_tests=$(grep -o "Skipped: [0-9]*" "$TEST_REPORTS_DIR/test-output.log" | grep -o "[0-9]*" | tail -1)
         total_tests=${total_tests:-0}
         assertions=${assertions:-0}
-        failed_tests=${failed_tests:-0}
         skipped_tests=${skipped_tests:-0}
     fi
     
@@ -435,9 +413,6 @@ main() {
     if ! execute_tests; then
         exit_code=1
     fi
-    
-    # Generate comprehensive reports
-    generate_comprehensive_reports
     
     # Check coverage thresholds
     if ! check_coverage_thresholds; then

@@ -31,7 +31,6 @@ show_usage() {
     echo "  coverage                Test execution with coverage analysis"
     echo "  thresholds              Check coverage thresholds only"
     echo "  quality-gates           Validate quality gates only"
-    echo "  reports                 Generate reports only"
     echo ""
     echo -e "${YELLOW}Options:${NC}"
     echo "  --test-filter FILTER     Test filter pattern"
@@ -44,7 +43,7 @@ show_usage() {
     echo "  --quality-gates-file FILE Quality gates file"
     echo "  --fail-on-threshold-breach Fail on threshold breach"
     echo "  --fail-on-quality-gate-failure Fail on quality gate failure"
-    echo "  --generate-reports       Generate comprehensive reports"
+    echo "  --generate-reports       Write PHPUnit's junit.xml"
     echo "  --generate-badges        Generate coverage badges"
     echo "  --verbose                Enable verbose output"
     echo "  --help                   Show this help message"
@@ -59,7 +58,6 @@ show_usage() {
     echo "  $0 ci --coverage-enabled --verbose         # CI execution with coverage"
     echo "  $0 thresholds                              # Check thresholds only"
     echo "  $0 quality-gates                           # Validate quality gates only"
-    echo "  $0 reports                                  # Generate reports only"
 }
 
 # Parse command line arguments.
@@ -138,12 +136,6 @@ validate_quality_gates_only() {
     bin/manage-coverage-thresholds.sh validate "${COMMON_OPTIONS[@]}"
 }
 
-# Generate reports only
-generate_reports_only() {
-    log_step "Generating comprehensive reports..."
-    bin/generate-junit-report.sh "${COMMON_OPTIONS[@]}"
-}
-
 # Display mode information
 display_mode_info() {
     echo -e "${BLUE}🧪 Unified Test Execution Wrapper${NC}"
@@ -175,9 +167,6 @@ main() {
             ;;
         quality-gates)
             validate_quality_gates_only
-            ;;
-        reports)
-            generate_reports_only
             ;;
         *)
             log_error "Unknown mode: $MODE"
