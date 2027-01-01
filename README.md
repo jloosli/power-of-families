@@ -237,6 +237,13 @@ disable by hand stays off.
 
 To bump by hand: `npm run check:wp-version -- --fix`, then run the suite.
 
+After the pin changes, a local test run stops and asks you to refresh the cached
+test install:
+
+```shell
+docker compose build test && npm run test:php-setup
+```
+
 Note that the pin governs the **test** environment. The dev site's core is the
 checked-out `wordpress/` directory, which is on 6.8.3 and tracks separately.
 

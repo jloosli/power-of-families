@@ -17,6 +17,25 @@ if (! file_exists($_tests_dir . '/includes/functions.php')) {
 	exit(1);
 }
 
+// The install is cached in a volume, and only install-wp-tests.sh replaces it, so
+// after a WP_VERSION bump a bare `phpunit` would pass against the old WordPress.
+$_wp_wanted    = (string) getenv('WP_VERSION');
+$_version_file = getenv('WP_CORE_DIR') . '/wp-includes/version.php';
+
+if (preg_match('/^\d+\.\d+\.\d+$/', $_wp_wanted) && is_readable($_version_file)) {
+	$_wp_installed = (static function ($file) {
+		require $file;
+		return $wp_version;
+	})($_version_file);
+
+	// WordPress calls x.y.0 plain x.y.
+	if (preg_replace('/^(\d+\.\d+)\.0$/', '$1', $_wp_wanted) !== $_wp_installed) {
+		echo "The test install is WordPress {$_wp_installed}, but docker-compose.yml pins {$_wp_wanted}." . PHP_EOL;
+		echo 'Replace it with: docker compose build test && npm run test:php-setup' . PHP_EOL;
+		exit(1);
+	}
+}
+
 // Load PHPUnit autoloader first (required for WordPress test bootstrap to detect PHPUnit version)
 if ( file_exists( dirname( __DIR__ ) . '/vendor/autoload.php' ) ) {
 	require_once dirname( __DIR__ ) . '/vendor/autoload.php';
