@@ -10,15 +10,7 @@ VERBOSE="${VERBOSE:-false}"
 OUTPUT_FORMAT="${OUTPUT_FORMAT:-text}"
 OUTPUT_FILE="${OUTPUT_FILE:-}"
 
-# Colors for output
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-PURPLE='\033[0;35m'
-CYAN='\033[0;36m'
-WHITE='\033[1;37m'
-NC='\033[0m' # No Color
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
 # Display usage information
 show_usage() {
@@ -85,29 +77,6 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# Logging functions
-log_info() {
-    echo -e "${BLUE}ℹ️  $1${NC}"
-}
-
-log_success() {
-    echo -e "${GREEN}✅ $1${NC}"
-}
-
-log_warning() {
-    echo -e "${YELLOW}⚠️  $1${NC}"
-}
-
-log_error() {
-    echo -e "${RED}❌ $1${NC}" >&2
-}
-
-log_verbose() {
-    if [ "$VERBOSE" = true ]; then
-        echo -e "${PURPLE}🔍 $1${NC}"
-    fi
-}
-
 # Show quick start guide
 show_quick_start() {
     echo -e "${BLUE}🚀 Quick Start Guide${NC}"
@@ -165,14 +134,16 @@ list_commands() {
     echo -e "${YELLOW}Development Commands:${NC}"
     echo "  bin/test-dev-helper.sh      # Test development utilities"
     echo "  bin/test-env-manager.sh     # Environment management"
+    echo "  bin/test-xdebug.sh          # Check xDebug in the WordPress container"
     echo "  bin/manage-coverage-thresholds.sh # Coverage threshold management"
     echo ""
     
     echo -e "${YELLOW}Database Commands:${NC}"
     echo "  bin/setup-test-db.sh        # Setup test database"
+    echo "  bin/seed-test-db.sh         # Seed test database with sample data"
     echo "  bin/cleanup-test-db.sh      # Cleanup test database"
     echo "  bin/reset-test-db.sh         # Reset test database"
-    echo "  bin/verify-db-isolation.sh   # Verify database isolation"
+    echo "  bin/verify-test-isolation.sh # Verify database isolation"
     echo "  bin/manage-test-db.sh       # Unified database management"
     echo ""
     

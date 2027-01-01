@@ -6,20 +6,10 @@
 set -e
 
 # Default values
-TEST_DB_NAME="${TEST_DB_NAME:-wordpress_tests}"
-TEST_DB_USER="${TEST_DB_USER:-root}"
-TEST_DB_PASSWORD="${TEST_DB_PASSWORD:-password}"
-TEST_DB_HOST="${TEST_DB_HOST:-db}"
 SCENARIO="${SCENARIO:-minimal}"
 VERBOSE="${VERBOSE:-false}"
 
-# Colors for output
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-PURPLE='\033[0;35m'
-NC='\033[0m' # No Color
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
 # Display usage information
 show_usage() {
@@ -98,29 +88,6 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-# Logging functions
-log_info() {
-    echo -e "${BLUE}ℹ️  $1${NC}"
-}
-
-log_success() {
-    echo -e "${GREEN}✅ $1${NC}"
-}
-
-log_warning() {
-    echo -e "${YELLOW}⚠️  $1${NC}"
-}
-
-log_error() {
-    echo -e "${RED}❌ $1${NC}" >&2
-}
-
-log_verbose() {
-    if [ "$VERBOSE" = true ]; then
-        echo -e "${PURPLE}🔍 $1${NC}"
-    fi
-}
-
 # Confirmation function
 confirm() {
     if [ "$FORCE" = true ]; then
@@ -148,16 +115,6 @@ validate_scenario() {
             exit 1
             ;;
     esac
-}
-
-# Wait for database to be ready
-wait_for_database() {
-    log_info "Waiting for database to be ready..."
-    until mysqladmin ping -h"$TEST_DB_HOST" -u"$TEST_DB_USER" -p"$TEST_DB_PASSWORD" --ssl=0 --silent; do
-        log_verbose "   Waiting for database..."
-        sleep 2
-    done
-    log_success "Database connection established"
 }
 
 # Clean up existing data
@@ -358,7 +315,7 @@ main() {
     echo ""
     
     # Wait for database
-    wait_for_database
+    wait_for_db
     
     # Clean up if requested
     if [ "$CLEANUP" = true ]; then

@@ -20,45 +20,7 @@ CI_COMMIT_SHA="${CI_COMMIT_SHA:-$(git rev-parse HEAD 2>/dev/null || echo 'unknow
 CI_BRANCH="${CI_BRANCH:-$(git branch --show-current 2>/dev/null || echo 'unknown')}"
 CI_PULL_REQUEST="${CI_PULL_REQUEST:-false}"
 
-# Colors for output
-RED='\033[0;31m'
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-BLUE='\033[0;34m'
-PURPLE='\033[0;35m'
-NC='\033[0m' # No Color
-
-# Abort rather than report zeros derived from a missing tool. Every coverage
-# figure in this script comes out of xmlstarlet; without it the extractions
-# silently yield empty strings and a healthy suite reports 0% coverage.
-# CI installs it explicitly (see .github/workflows/comprehensive-tests.yml).
-require_xmlstarlet() {
-    if ! command -v xmlstarlet >/dev/null 2>&1; then
-        echo -e "${RED}❌ xmlstarlet is required to read coverage data but was not found.${NC}" >&2
-        echo -e "${YELLOW}   Install it with: brew install xmlstarlet  (macOS)${NC}" >&2
-        echo -e "${YELLOW}                    sudo apt-get install -y xmlstarlet  (Debian/Ubuntu)${NC}" >&2
-        exit 1
-    fi
-}
-
-# Compute overall line-coverage percentage from a Clover XML file.
-# PHPUnit's Clover format stores totals on //project/metrics and has NO
-# @percentage attribute on the root <coverage> element, so we derive it.
-clover_percentage() {
-    local file="$1"
-    local statements covered
-    statements=$(xmlstarlet sel -t -v "//project/metrics/@statements" "$file" 2>/dev/null || echo "0")
-    covered=$(xmlstarlet sel -t -v "//project/metrics/@coveredstatements" "$file" 2>/dev/null || echo "0")
-    statements=${statements:-0}
-    covered=${covered:-0}
-    if [ "$statements" -gt 0 ] 2>/dev/null; then
-        # printf guarantees a leading zero (bc emits ".50", not "0.50"),
-        # keeping the value valid for JSON output and numeric comparisons.
-        printf '%.2f' "$(echo "scale=4; $covered * 100 / $statements" | bc -l)"
-    else
-        echo "0"
-    fi
-}
+source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
 
 # Display usage information
 show_usage() {
@@ -178,29 +140,6 @@ if [ -z "$COMMAND" ]; then
     show_usage
     exit 1
 fi
-
-# Logging functions
-log_info() {
-    echo -e "${BLUE}ℹ️  $1${NC}"
-}
-
-log_success() {
-    echo -e "${GREEN}✅ $1${NC}"
-}
-
-log_warning() {
-    echo -e "${YELLOW}⚠️  $1${NC}"
-}
-
-log_error() {
-    echo -e "${RED}❌ $1${NC}" >&2
-}
-
-log_verbose() {
-    if [ "$VERBOSE" = true ]; then
-        echo -e "${PURPLE}🔍 $1${NC}"
-    fi
-}
 
 # Check coverage against thresholds
 check_coverage() {

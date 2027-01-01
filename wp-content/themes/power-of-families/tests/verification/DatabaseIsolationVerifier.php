@@ -197,6 +197,14 @@ class DatabaseIsolationVerifier
             'errors' => [],
         ];
 
+        // Sharing one schema is the failure this check exists to catch
+        if ($options['test_db_name'] === $options['dev_db_name']) {
+            $check['status'] = 'FAIL';
+            $check['errors'][] = "Test and development databases are the same ({$options['test_db_name']})";
+
+            return $check;
+        }
+
         try {
             // Get test database tables
             $test_tables = self::get_database_tables(
