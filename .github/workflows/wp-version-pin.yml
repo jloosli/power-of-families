@@ -8,6 +8,8 @@ name: WordPress Version Pin
 # and a red run here always means production's version could not be checked.
 
 on:
+    push:
+        branches: [test/wp-pin-drift]
     schedule:
         - cron: '30 1 * * *'
     workflow_dispatch:
@@ -30,7 +32,7 @@ jobs:
         runs-on: ubuntu-24.04
         # There is one bump branch, and its PR targets main. A manual run from any
         # other branch would miss that PR and overwrite its commits.
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/test/wp-pin-drift'
         steps:
             - name: Checkout code
               uses: actions/checkout@v6
