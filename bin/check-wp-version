@@ -32,23 +32,21 @@
 #
 #   npm run check:wp-version            # report only
 #   npm run check:wp-version -- --fix   # rewrite the pin to match production
+#   bin/check-wp-version --pin          # print the pinned version, no lookup
 #
 # wp-version-pin.yml runs it nightly with --fix and opens a PR from the result.
 #
-# Exit codes are load-bearing: 1 means the versions genuinely disagree, 2 means
-# the check could not run. With --fix, drift is repaired and exits 0.
+# Exit codes: 1 means the versions genuinely disagree, 2 means the check could not
+# run. With --fix, drift is repaired and exits 0, so any failure is the latter.
 
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
-fix=false
-if [[ $# -gt 0 ]]; then
-    if [[ $# -gt 1 || "$1" != --fix ]]; then
-        echo "usage: bin/check-wp-version [--fix]" >&2
-        exit 2
-    fi
-    fix=true
+mode=${1:-check}
+if [[ $# -gt 1 || ! "$mode" =~ ^(check|--fix|--pin)$ ]]; then
+    echo "usage: bin/check-wp-version [--fix|--pin]" >&2
+    exit 2
 fi
 
 SITE_URL="${POF_SITE_URL:-https://poweroffamilies.com/}"
@@ -61,6 +59,11 @@ pinned=$(grep -oE 'WP_VERSION:-[0-9]+\.[0-9]+(\.[0-9]+)?' docker-compose.yml \
 if [[ -z "$pinned" ]]; then
     echo "error: could not find \${WP_VERSION:-X} default in docker-compose.yml" >&2
     exit 2
+fi
+
+if [[ "$mode" == --pin ]]; then
+    echo "$pinned"
+    exit 0
 fi
 
 # 2. Production
@@ -169,7 +172,14 @@ if [[ ! "$production" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
     exit 2
 fi
 
-if [[ "$pinned" != "$production" && "$fix" == true ]]; then
+# WordPress calls the first release of a series x.y, but install-wp-tests.sh reads
+# x.y as "newest x.y.z" and asks api.wordpress.org which that is. x.y.0 is its
+# spelling for exactly that first release, with no lookup.
+if [[ "$production" =~ ^[0-9]+\.[0-9]+$ ]]; then
+    production="$production.0"
+fi
+
+if [[ "$pinned" != "$production" && "$mode" == --fix ]]; then
     # Through a temp file because `sed -i` takes different arguments on macOS and
     # Linux; `cat >` rather than `mv` keeps the file's mode.
     sed "s/WP_VERSION:-[0-9][0-9.]*/WP_VERSION:-$production/" docker-compose.yml >"$fixed_file"

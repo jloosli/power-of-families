@@ -4,8 +4,9 @@ name: WordPress Version Pin
 # Production auto-updates and the pin does not, so when they differ this opens a
 # PR bumping the pin. Merging stays manual: a push to main deploys.
 #
-# Separate from the nightly tests so that a red run there always means the tests,
-# and a red run here always means production's version could not be checked.
+# Separate from the nightly tests so that a red run there always means the tests.
+# A red run here means this automation broke: production's version could not be
+# read, the PR could not be updated, or the schedules could not be kept alive.
 
 on:
     schedule:
@@ -72,37 +73,47 @@ jobs:
                   if git diff --quiet -- docker-compose.yml; then
                       echo "changed=false" >> "$GITHUB_OUTPUT"
                   else
-                      version=$(grep -oE 'WP_VERSION:-[0-9.]+' docker-compose.yml | head -1)
                       echo "changed=true" >> "$GITHUB_OUTPUT"
-                      echo "version=${version#WP_VERSION:-}" >> "$GITHUB_OUTPUT"
                   fi
+                  echo "version=$(bin/check-wp-version --pin)" >> "$GITHUB_OUTPUT"
 
+            # Also runs for an open PR with nothing to push, so a title left behind by
+            # an interrupted run is corrected. A title someone rewrote is kept.
             - name: Push the bump and open or update the PR
-              if: steps.pin.outputs.changed == 'true'
+              if: steps.pin.outputs.changed == 'true' || steps.pr.outputs.number != ''
               env:
+                  CHANGED: ${{ steps.pin.outputs.changed }}
                   PR_NUMBER: ${{ steps.pr.outputs.number }}
                   VERSION: ${{ steps.pin.outputs.version }}
                   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
               run: |
-                  title="Bump the WordPress version under test to $VERSION"
+                  prefix='Bump the WordPress version under test to'
+                  title="$prefix $VERSION"
                   body="Production now runs WordPress $VERSION. This moves the pin in \`docker-compose.yml\` to match, so the suite tests what the site serves.
 
                   If Unit Tests fail here, the new version changed something the theme or its tests rely on. Push fixes to this branch; later bumps are added on top of them.
 
                   Opened by [wp-version-pin.yml]($RUN_URL)."
 
-                  git config user.name 'github-actions[bot]'
-                  git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-                  git commit -m "$title" -- docker-compose.yml
+                  if [[ "$CHANGED" == true ]]; then
+                      git config user.name 'github-actions[bot]'
+                      git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+                      git commit -m "$title" -- docker-compose.yml
+                      if [[ -n "$PR_NUMBER" ]]; then
+                          git push origin "$BUMP_BRANCH"
+                      else
+                          # No open PR, so anything left on this branch is finished with.
+                          git push --force origin "$BUMP_BRANCH"
+                          gh pr create --head "$BUMP_BRANCH" --base "$GITHUB_REF_NAME" \
+                              --title "$title" --body "$body"
+                      fi
+                  fi
 
                   if [[ -n "$PR_NUMBER" ]]; then
-                      git push origin "$BUMP_BRANCH"
-                      gh pr edit "$PR_NUMBER" --title "$title" --body "$body"
-                  else
-                      # No open PR, so anything left on this branch is finished with.
-                      git push --force origin "$BUMP_BRANCH"
-                      gh pr create --head "$BUMP_BRANCH" --base "$GITHUB_REF_NAME" \
-                          --title "$title" --body "$body"
+                      current=$(gh pr view "$PR_NUMBER" --json title --jq .title)
+                      if [[ "$current" == "$prefix "* && "$current" != "$title" ]]; then
+                          gh pr edit "$PR_NUMBER" --title "$title" --body "$body"
+                      fi
                   fi
 
             # GitHub does not run pull_request workflows for PRs opened with the
