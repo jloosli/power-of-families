@@ -32,7 +32,6 @@ show_usage() {
     echo "  DEV_DB_NAME     Development database name (default: poweroffamilies)"
     echo "  TEST_DB_USER    Test database user (default: root)"
     echo "  TEST_DB_PASSWORD Test database password (default: password)"
-    echo "  TEST_DB_HOST    Test database host (default: db)"
     echo "  VERBOSE         Enable verbose output (default: false)"
     echo "  OUTPUT_FORMAT   Output format: text, json, xml, html (default: text)"
     echo ""
@@ -92,13 +91,13 @@ if [ "$OUTPUT_FORMAT" != "text" ] && [ "$VERBOSE" != true ]; then
 fi
 
 # Run the generated PHP inside the test container. It is piped in because the
-# container does not share the host's /tmp.
+# container does not share the host's /tmp. TEST_DB_HOST is left to
+# docker-compose.yml: an address that works on the host may not work in there.
 run_verifier() {
     docker compose run --rm -T \
         -e TEST_DB_NAME="$TEST_DB_NAME" \
         -e TEST_DB_USER="$TEST_DB_USER" \
         -e TEST_DB_PASSWORD="$TEST_DB_PASSWORD" \
-        -e TEST_DB_HOST="$TEST_DB_HOST" \
         -e DEV_DB_NAME="$DEV_DB_NAME" \
         -e VERBOSE="$VERBOSE" \
         -e OUTPUT_FORMAT="$OUTPUT_FORMAT" \
