@@ -338,7 +338,6 @@ show_troubleshooting() {
     echo "   Problem: Tests take too long to run"
     echo "   Solution:"
     echo "   • Identify slow tests: bin/test-performance-monitor.sh slow-tests"
-    echo "   • Run tests in parallel: --parallel-execution"
     echo "   • Optimize test setup and teardown"
     echo ""
     
