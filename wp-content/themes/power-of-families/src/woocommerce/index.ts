@@ -6,6 +6,19 @@
 
 const context = 'data-wp-context';
 
+/**
+ * Reads the product ID from a card's context. WooCommerce 11 puts a namespace
+ * in front of the JSON (`woocommerce/products::{"productId":1}`); earlier
+ * versions print the JSON alone.
+ */
+function getProductId(contextValue: string): number | undefined {
+	try {
+		return JSON.parse(contextValue.replace(/^[\w/-]+::/, ''))?.productId;
+	} catch {
+		return undefined;
+	}
+}
+
 function addLinkToLearnMoreButton() {
 	document.addEventListener('DOMContentLoaded', () =>
 		setTimeout(() => addLinks())
@@ -17,8 +30,8 @@ function addLinks() {
 			.closest(`[${context}]`)
 			?.getAttribute(context);
 		if (!productString) return;
-		const productId = JSON.parse(productString)?.productId;
-		// console.log({ productId });
+		const productId = getProductId(productString);
+		if (!productId) return;
 		const theButton = theDiv.querySelector('a');
 		if (!theButton) return;
 		theButton.setAttribute('href', `/?page_id=${productId}`);
