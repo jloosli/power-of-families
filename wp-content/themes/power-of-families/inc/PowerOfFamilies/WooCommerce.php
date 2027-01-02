@@ -35,10 +35,7 @@ class WooCommerce implements HookRegistrar
 
         add_action('woocommerce_order_details_before_order_table', [$this, 'add_my_programs_message']);
 
-        /**
-         * Auto Complete all WooCommerce orders.
-         */
-        add_action('woocommerce_thankyou', [$this, 'custom_woocommerce_auto_complete_order']);
+        add_filter('woocommerce_payment_complete_order_status', [$this, 'complete_order_once_paid']);
         add_filter('gettext', [$this, 'change_billing_field_strings'], 20, 3);
         add_filter('woocommerce_checkout_login_message', [$this, 'change_return_customer_message']);
 
@@ -157,14 +154,13 @@ need to quickly create an account for you. Your email will be your username and 
 and password to log in and access your materials whenever you wish.";
     }
 
-    public function custom_woocommerce_auto_complete_order($order_id): void
+    /**
+     * Skip "processing" once payment is confirmed: nothing here ships, and Groups
+     * grants program access only when an order is completed.
+     */
+    public function complete_order_once_paid(string $status): string
     {
-        if (!$order_id) {
-            return;
-        }
-
-        $order = wc_get_order($order_id);
-        $order->update_status('completed');
+        return 'processing' === $status ? 'completed' : $status;
     }
 
     public function change_billing_field_strings($translated_text, $text, $domain): string
