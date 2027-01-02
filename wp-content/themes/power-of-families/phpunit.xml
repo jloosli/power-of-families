@@ -62,6 +62,7 @@
             <file>./tests/test-HomepageWidgets.php</file>
             <file>./tests/test-SiteChrome.php</file>
             <file>./tests/test-SharingControls.php</file>
+            <file>./tests/test-WooCommerce.php</file>
             <file>./tests/test-MyPrograms.php</file>
             <file>./tests/test-ProgramModule.php</file>
             <file>./tests/test-ProgramDescription.php</file>
