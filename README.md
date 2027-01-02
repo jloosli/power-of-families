@@ -315,10 +315,11 @@ they swallowed the failure and reported 0% coverage for a healthy suite.
 
 ### Smoke Testing After Updates
 
-`bin/smoke` exercises the public site, members login + gated content, and
-the WooCommerce add-to-cart → checkout-render flow, then tails the
-WordPress container's PHP error log. Run it after each local plugin /
-theme / core update; only mirror an update to production once it's green.
+`bin/smoke` exercises the public site, the Programs page's Learn More links,
+members login + gated content, and the WooCommerce add-to-cart →
+checkout-render flow, then tails the WordPress container's PHP error log.
+Run it after each local plugin / theme / core update; only mirror an update
+to production once it's green.
 
 **One-time setup (per worktree, after first checkout):**
 
